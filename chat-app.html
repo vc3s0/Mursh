@@ -52,6 +52,12 @@
   }
   .msg-row{ animation: msg-in .22s ease; }
 
+  @keyframes marquee-scroll{
+    from{ transform: translateX(0); }
+    to{ transform: translateX(var(--marquee-distance, -50%)); }
+  }
+  .marquee-active{ animation-name: marquee-scroll; animation-timing-function: linear; animation-iteration-count: infinite; }
+
   @media (prefers-reduced-motion: reduce){
     .status-online{ animation:none; }
     .toast{ animation:none; }
@@ -95,7 +101,7 @@
         <span id="statusBadge" class="status-online" aria-label="Aktywny" style="position:absolute; right:-1px; bottom:-1px; width:13px; height:13px; border-radius:50%; background:#3ddc5c; border:2px solid #0a0a0c; display:flex; align-items:center; justify-content:center;"></span>
       </button>
 
-      <div style="height:36px; border-radius:19px; background: rgba(255,255,255,0.08); backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%); border:1px solid rgba(255,255,255,0.10); display:flex; align-items:center; justify-content:center; gap:6px; font-size:16px; font-weight:700; padding:0 16px; white-space:nowrap;">
+      <div id="namePill" style="height:36px; border-radius:19px; background: rgba(255,255,255,0.08); backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%); border:1px solid rgba(255,255,255,0.10); display:flex; align-items:center; justify-content:center; gap:6px; font-size:16px; font-weight:700; padding:0 16px; white-space:nowrap; cursor:grab; touch-action:none; user-select:none;">
         <span style="font-size:18px;">Vc3s</span>
         <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#00A6FF"></circle><path d="M8 12.3l2.6 2.6L16.2 9" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg>
       </div>
@@ -104,6 +110,26 @@
     <button id="callBtn" aria-label="Zadzwoń" class="glass-btn" style="width:38px; height:38px; border-radius:50%; border:1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:center; color:#eceef2; flex-shrink:0; transition: transform .12s ease; padding:0;">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6.6 10.8c1.3 2.6 3.4 4.7 6 6l2-2c.3-.3.7-.4 1-.3 1.1.4 2.3.6 3.5.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C9.6 21 3 14.4 3 6c0-.6.4-1 1-1h3.9c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.5.1.3 0 .7-.3 1l-2 1.3z" fill="currentColor"></path></svg>
     </button>
+  </div>
+
+  <div style="position:relative; z-index:3; height:0;">
+    <div id="activityBanner" style="position:absolute; top:0; left:50%; width:70px; height:0; transform: translateX(-50%); overflow:hidden; border-radius:19px; background: rgba(255,255,255,0.08); backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%); border:1px solid rgba(255,255,255,0.10); box-shadow: 0 10px 24px rgba(0,0,0,0.35); opacity:0;">
+      <div style="display:flex; align-items:center; gap:10px; padding:11px 14px; white-space:nowrap; width:250px;">
+        <div id="activityCoverWrap" style="position:relative; width:34px; height:34px; border-radius:9px; overflow:hidden; flex-shrink:0; background: linear-gradient(135deg, #3a3a46, #1c1c22); display:flex; align-items:center; justify-content:center;">
+          <span id="activityCoverFallback" style="font-size:16px; line-height:1;">🎧</span>
+          <img id="activityCoverImg" alt="" style="display:none; width:100%; height:100%; object-fit:cover; position:absolute; inset:0;">
+        </div>
+        <div style="display:flex; flex-direction:column; min-width:0; flex:1;">
+          <span style="font-size:11px; font-weight:600; color:rgba(255,255,255,0.5); text-transform:uppercase; letter-spacing:.04em;">Słucham muzyki</span>
+          <div id="activityTextWrap" style="overflow:hidden; width:150px; position:relative;">
+            <span id="activitySongTrack" style="display:inline-block; white-space:nowrap;"><span id="activitySong" style="font-size:14px; font-weight:600; color:#f4f2f7;">Young Adisz — Laski z neta</span></span>
+          </div>
+        </div>
+        <button id="spotifyBtn" aria-label="Połącz ze Spotify" class="glass-btn" style="width:22px; height:22px; border-radius:50%; border:none; background:#1DB954; display:flex; align-items:center; justify-content:center; flex-shrink:0; padding:0;">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 10c5-1.5 9-1.5 14 0M6 14c4-1 8-1 12 0M7 18c3-.7 6-.7 9 0" stroke="#06210f" stroke-width="2.3" stroke-linecap="round"></path></svg>
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- Messages -->
@@ -282,6 +308,303 @@
   });
 
   updateSendIcon();
+
+  // Pull-down on the name pill "peels off" an activity banner beneath it
+  const namePill = document.getElementById('namePill');
+  const activityBanner = document.getElementById('activityBanner');
+  const CLOSED_W = 70;
+  const OPEN_W = 258;
+  const STRETCH_MAX = 46;   // how tall the narrow "stretch" phase gets while dragging
+  const OPEN_H = 56;
+  const SPRING = 'width .38s cubic-bezier(.22,1.68,.5,1), height .32s cubic-bezier(.22,1.68,.5,1), border-radius .32s cubic-bezier(.22,1.68,.5,1), opacity .18s ease';
+
+  let dragStartY = 0;
+  let dragging = false;
+  let bannerOpen = false;
+  let autoHideTimer = null;
+  let pillW = 0;
+
+  function applyFrame(w, h, radius, opacity){
+    activityBanner.style.width = w + 'px';
+    activityBanner.style.height = h + 'px';
+    activityBanner.style.borderRadius = radius + 'px';
+    activityBanner.style.opacity = String(opacity);
+  }
+
+  // live frame while finger is down: thin elastic strip stretching down from the pill
+  function stretchTo(dragPx){
+    const h = Math.max(0, Math.min(STRETCH_MAX, dragPx));
+    const progress = h / STRETCH_MAX;
+    const w = CLOSED_W + (pillW - CLOSED_W) * 0; // stays pill-narrow during stretch
+    applyFrame(Math.max(w, 10), h, 19, Math.min(1, progress * 1.4));
+  }
+
+  function openBanner(){
+    bannerOpen = true;
+    activityBanner.style.transition = SPRING;
+    applyFrame(OPEN_W, OPEN_H, 18, 1);
+    clearTimeout(autoHideTimer);
+    autoHideTimer = setTimeout(closeBanner, 4500);
+  }
+
+  function closeBanner(){
+    bannerOpen = false;
+    // reattach: shrink width back to the pill first, then the strip retracts
+    activityBanner.style.transition = 'width .22s cubic-bezier(.4,0,.2,1), border-radius .22s ease';
+    applyFrame(CLOSED_W, OPEN_H, 19, 1);
+    setTimeout(function(){
+      activityBanner.style.transition = 'height .22s cubic-bezier(.4,0,.2,1), opacity .18s ease';
+      applyFrame(CLOSED_W, 0, 19, 0);
+    }, 150);
+  }
+
+  function startDrag(clientY){
+    if (bannerOpen) return;
+    dragging = true;
+    dragStartY = clientY;
+    pillW = namePill.offsetWidth;
+    namePill.style.cursor = 'grabbing';
+    activityBanner.style.transition = 'none';
+    clearTimeout(autoHideTimer);
+  }
+
+  function moveDrag(clientY){
+    if (!dragging) return;
+    const delta = clientY - dragStartY;
+    if (delta > 0) stretchTo(delta);
+  }
+
+  function endDrag(clientY){
+    if (!dragging) return;
+    dragging = false;
+    namePill.style.cursor = 'grab';
+    const delta = (clientY != null ? clientY : dragStartY) - dragStartY;
+    if (delta > STRETCH_MAX * 0.4){
+      openBanner();
+    } else {
+      activityBanner.style.transition = 'height .2s ease, opacity .18s ease';
+      applyFrame(CLOSED_W, 0, 19, 0);
+    }
+  }
+
+  // Pointer Events (desktop + most modern mobile browsers)
+  namePill.addEventListener('pointerdown', function(e){
+    startDrag(e.clientY);
+    try { namePill.setPointerCapture(e.pointerId); } catch(err){ /* ignore */ }
+  });
+  namePill.addEventListener('pointermove', function(e){ moveDrag(e.clientY); });
+  namePill.addEventListener('pointerup', function(e){ endDrag(e.clientY); });
+  namePill.addEventListener('pointercancel', function(e){ endDrag(e.clientY); });
+
+  // Touch Events fallback (in case Pointer Events misbehave on some mobile Safari versions)
+  namePill.addEventListener('touchstart', function(e){
+    startDrag(e.touches[0].clientY);
+  }, { passive: true });
+  namePill.addEventListener('touchmove', function(e){
+    if (dragging) e.preventDefault();
+    moveDrag(e.touches[0].clientY);
+  }, { passive: false });
+  namePill.addEventListener('touchend', function(e){
+    endDrag((e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0].clientY : null);
+  });
+  namePill.addEventListener('touchcancel', function(){ endDrag(null); });
+
+  activityBanner.addEventListener('click', function(e){
+    if (e.target.closest('#spotifyBtn')) return;
+    closeBanner();
+  });
+
+  // ---- marquee for long titles ----
+  const activityTextWrap = document.getElementById('activityTextWrap');
+  const activitySongTrack = document.getElementById('activitySongTrack');
+  const activitySong = document.getElementById('activitySong');
+  const activityCoverImg = document.getElementById('activityCoverImg');
+  const activityCoverFallback = document.getElementById('activityCoverFallback');
+
+  function setupMarquee(){
+    activitySongTrack.classList.remove('marquee-active');
+    activitySongTrack.style.animationDuration = '';
+    activitySongTrack.style.removeProperty('--marquee-distance');
+    const label = activitySong.textContent;
+    activitySongTrack.innerHTML = '';
+    const first = document.createElement('span');
+    first.id = 'activitySong';
+    first.style.cssText = 'font-size:14px; font-weight:600; color:#f4f2f7;';
+    first.textContent = label;
+    activitySongTrack.appendChild(first);
+
+    requestAnimationFrame(function(){
+      const overflow = first.scrollWidth - activityTextWrap.clientWidth;
+      if (overflow > 4){
+        const spacer = document.createElement('span');
+        spacer.style.cssText = 'display:inline-block; width:28px;';
+        const second = first.cloneNode(true);
+        activitySongTrack.appendChild(spacer);
+        activitySongTrack.appendChild(second);
+        const total = activitySongTrack.scrollWidth;
+        const dist = total / 2;
+        activitySongTrack.style.setProperty('--marquee-distance', '-' + dist + 'px');
+        const duration = Math.max(4, dist / 32);
+        activitySongTrack.style.animationDuration = duration + 's';
+        activitySongTrack.classList.add('marquee-active');
+      }
+    });
+  }
+
+  function setActivityTrack(text, coverUrl){
+    activitySong.textContent = text;
+    if (coverUrl){
+      activityCoverImg.src = coverUrl;
+      activityCoverImg.style.display = 'block';
+      activityCoverFallback.style.display = 'none';
+    } else {
+      activityCoverImg.style.display = 'none';
+      activityCoverFallback.style.display = 'block';
+    }
+    setupMarquee();
+  }
+
+  setupMarquee();
+
+  // ---- real Spotify "now playing" via OAuth (PKCE, no server/secret needed) ----
+  const SPOTIFY_SCOPE = 'user-read-currently-playing user-read-playback-state';
+  const spotifyBtn = document.getElementById('spotifyBtn');
+
+  function b64url(buffer){
+    const bytes = new Uint8Array(buffer);
+    let str = '';
+    for (let i = 0; i < bytes.length; i++) str += String.fromCharCode(bytes[i]);
+    return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function randomVerifier(len){
+    const arr = new Uint8Array(len);
+    crypto.getRandomValues(arr);
+    return b64url(arr.buffer).slice(0, len);
+  }
+  async function challengeFromVerifier(verifier){
+    const data = new TextEncoder().encode(verifier);
+    const digest = await crypto.subtle.digest('SHA-256', data);
+    return b64url(digest);
+  }
+  function redirectUri(){
+    return location.origin + location.pathname;
+  }
+
+  async function connectSpotify(){
+    let clientId = localStorage.getItem('sp_client_id');
+    if (!clientId){
+      clientId = window.prompt(
+        'Podaj swój Spotify Client ID (developer.spotify.com/dashboard).\n' +
+        'W ustawieniach tej aplikacji w panelu Spotify dodaj jako Redirect URI dokładnie:\n' +
+        redirectUri() + '\n\n(strona musi być otwarta pod http/https, nie jako plik lokalny)'
+      );
+      if (!clientId) return;
+      localStorage.setItem('sp_client_id', clientId.trim());
+    }
+    const verifier = randomVerifier(64);
+    localStorage.setItem('sp_verifier', verifier);
+    const challenge = await challengeFromVerifier(verifier);
+    const params = new URLSearchParams({
+      client_id: localStorage.getItem('sp_client_id'),
+      response_type: 'code',
+      redirect_uri: redirectUri(),
+      code_challenge_method: 'S256',
+      code_challenge: challenge,
+      scope: SPOTIFY_SCOPE
+    });
+    location.href = 'https://accounts.spotify.com/authorize?' + params.toString();
+  }
+
+  async function handleSpotifyRedirect(){
+    const url = new URL(location.href);
+    const code = url.searchParams.get('code');
+    if (!code) return;
+    const verifier = localStorage.getItem('sp_verifier');
+    const clientId = localStorage.getItem('sp_client_id');
+    url.searchParams.delete('code');
+    url.searchParams.delete('state');
+    history.replaceState({}, '', url.pathname + (url.search || ''));
+    if (!verifier || !clientId) return;
+    try {
+      const res = await fetch('https://accounts.spotify.com/api/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code: code,
+          redirect_uri: redirectUri(),
+          client_id: clientId,
+          code_verifier: verifier
+        })
+      });
+      const data = await res.json();
+      if (data.access_token){
+        localStorage.setItem('sp_access_token', data.access_token);
+        localStorage.setItem('sp_refresh_token', data.refresh_token || '');
+        localStorage.setItem('sp_expires_at', String(Date.now() + data.expires_in * 1000));
+        openBanner();
+      }
+    } catch (e){ /* network/CORS issue, ignore */ }
+  }
+
+  async function ensureFreshToken(){
+    const expiresAt = Number(localStorage.getItem('sp_expires_at') || 0);
+    const current = localStorage.getItem('sp_access_token');
+    if (current && Date.now() < expiresAt - 5000) return current;
+    const refreshToken = localStorage.getItem('sp_refresh_token');
+    const clientId = localStorage.getItem('sp_client_id');
+    if (!refreshToken || !clientId) return null;
+    try {
+      const res = await fetch('https://accounts.spotify.com/api/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken, client_id: clientId })
+      });
+      const data = await res.json();
+      if (data.access_token){
+        localStorage.setItem('sp_access_token', data.access_token);
+        localStorage.setItem('sp_expires_at', String(Date.now() + data.expires_in * 1000));
+        if (data.refresh_token) localStorage.setItem('sp_refresh_token', data.refresh_token);
+        return data.access_token;
+      }
+    } catch (e){ /* ignore */ }
+    return null;
+  }
+
+  async function pollSpotify(){
+    const token = await ensureFreshToken();
+    if (!token) return;
+    try {
+      const res = await fetch('https://api.spotify.com/v1/me/player/currently-playing', {
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      if (res.status === 204 || !res.ok) return;
+      const data = await res.json();
+      if (data && data.item){
+        const artists = (data.item.artists || []).map(function(a){ return a.name; }).join(', ');
+        const images = (data.item.album && data.item.album.images) || [];
+        const cover = images.length ? images[0].url : null;
+        setActivityTrack(artists + ' — ' + data.item.name, cover);
+      }
+    } catch (e){ /* ignore */ }
+  }
+
+  spotifyBtn.addEventListener('click', function(e){
+    e.stopPropagation();
+    if (localStorage.getItem('sp_refresh_token')){
+      pollSpotify();
+      openBanner();
+    } else {
+      connectSpotify();
+    }
+  });
+
+  handleSpotifyRedirect().then(function(){
+    if (localStorage.getItem('sp_refresh_token')){
+      pollSpotify();
+      setInterval(pollSpotify, 15000);
+    }
+  });
 })();
 </script>
 <meta name="claude:search" content="Czarna, szklana makieta aplikacji czatu na telefon z animowanym wysyłaniem wiadomości, statusem obecności i przyciskiem dzwonienia.">
