@@ -55,6 +55,11 @@
   }
   .marquee-active{ animation-name: marquee-scroll; animation-timing-function: linear; animation-iteration-count: infinite; }
 
+  @keyframes typing-bounce{
+    0%, 60%, 100%{ transform: translateY(0); opacity:.5; }
+    30%{ transform: translateY(-4px); opacity:1; }
+  }
+
   @media (prefers-reduced-motion: reduce){
     .status-online{ animation:none; }
     .toast{ animation:none; }
@@ -208,29 +213,108 @@
     return h + ':' + m;
   }
 
-  function addMessage(text, outgoing){
+  const EMOJI_SET = ['❤️','😂','👍','😮','😢','🙏'];
+  let openPicker = null;
+
+  function closeReactionPicker(){
+    if (openPicker){ openPicker.remove(); openPicker = null; }
+  }
+
+  function addReaction(bubbleWrap, emoji){
+    let badge = bubbleWrap.querySelector('.reaction-badge');
+    if (!badge){
+      badge = document.createElement('div');
+      badge.className = 'reaction-badge';
+      badge.style.cssText = 'position:absolute; bottom:-10px; right:10px; background: rgba(30,30,36,0.9); border:1px solid rgba(255,255,255,0.14); border-radius:12px; padding:2px 6px; font-size:13px; box-shadow:0 2px 8px rgba(0,0,0,0.35);';
+      bubbleWrap.appendChild(badge);
+    }
+    badge.textContent = emoji;
+  }
+
+  function openReactionPicker(bubbleWrap, outgoing){
+    closeReactionPicker();
+    const picker = document.createElement('div');
+    picker.style.cssText = 'position:absolute; top:-46px; ' + (outgoing ? 'right:0;' : 'left:0;') + ' display:flex; gap:4px; padding:6px 8px; border-radius:20px; background: rgba(28,28,34,0.92); backdrop-filter: blur(14px); border:1px solid rgba(255,255,255,0.12); box-shadow:0 6px 18px rgba(0,0,0,0.4); z-index:5;';
+    EMOJI_SET.forEach(function(e){
+      const btn = document.createElement('button');
+      btn.textContent = e;
+      btn.style.cssText = 'font-size:18px; background:none; border:none; cursor:pointer; padding:2px; line-height:1;';
+      btn.addEventListener('click', function(ev){
+        ev.stopPropagation();
+        addReaction(bubbleWrap, e);
+        closeReactionPicker();
+      });
+      picker.appendChild(btn);
+    });
+    bubbleWrap.appendChild(picker);
+    openPicker = picker;
+  }
+
+  function attachLongPress(bubbleWrap, outgoing){
+    let timer = null;
+    const start = function(){ timer = setTimeout(function(){ openReactionPicker(bubbleWrap, outgoing); }, 420); };
+    const cancel = function(){ clearTimeout(timer); };
+    bubbleWrap.addEventListener('pointerdown', start);
+    bubbleWrap.addEventListener('pointerup', cancel);
+    bubbleWrap.addEventListener('pointerleave', cancel);
+    bubbleWrap.addEventListener('pointercancel', cancel);
+    bubbleWrap.addEventListener('contextmenu', function(e){ e.preventDefault(); openReactionPicker(bubbleWrap, outgoing); });
+  }
+
+  document.addEventListener('pointerdown', function(e){
+    if (openPicker && !openPicker.contains(e.target)) closeReactionPicker();
+  });
+
+  function addMessage(content, outgoing, isImage){
     const row = document.createElement('div');
     row.className = 'msg-row';
     row.style.cssText = 'display:flex; align-items:flex-end; gap:8px; max-width:86%;' + (outgoing ? ' align-self:flex-end; flex-direction:row-reverse;' : '');
 
     const bubble = document.createElement('div');
-    bubble.style.cssText = outgoing
-      ? 'padding:12px 16px; border-radius:22px; border-bottom-right-radius:7px; background: linear-gradient(135deg, rgba(106,91,220,0.55), rgba(74,109,224,0.5)); backdrop-filter: blur(16px) saturate(170%); -webkit-backdrop-filter: blur(16px) saturate(170%); border:1px solid rgba(140,170,255,0.3); box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), 0 4px 14px rgba(60,90,220,0.25);'
-      : 'padding:12px 16px; border-radius:22px; border-bottom-left-radius:7px; background: rgba(255,255,255,0.065); backdrop-filter: blur(16px) saturate(150%); -webkit-backdrop-filter: blur(16px) saturate(150%); border:1px solid rgba(255,255,255,0.09); box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 4px 14px rgba(0,0,0,0.25);';
+    bubble.style.cssText = (outgoing
+      ? 'position:relative; padding:12px 16px; border-radius:22px; border-bottom-right-radius:7px; background: linear-gradient(135deg, rgba(106,91,220,0.55), rgba(74,109,224,0.5)); backdrop-filter: blur(16px) saturate(170%); -webkit-backdrop-filter: blur(16px) saturate(170%); border:1px solid rgba(140,170,255,0.3); box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), 0 4px 14px rgba(60,90,220,0.25);'
+      : 'position:relative; padding:12px 16px; border-radius:22px; border-bottom-left-radius:7px; background: rgba(255,255,255,0.065); backdrop-filter: blur(16px) saturate(150%); -webkit-backdrop-filter: blur(16px) saturate(150%); border:1px solid rgba(255,255,255,0.09); box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 4px 14px rgba(0,0,0,0.25);')
+      + (isImage ? ' padding:5px;' : '');
 
-    const span = document.createElement('span');
-    span.style.cssText = 'font-size:15px; line-height:1.4; color:#fff; word-break:break-word;';
-    span.textContent = text;
+    if (isImage){
+      const img = document.createElement('img');
+      img.src = content;
+      img.style.cssText = 'display:block; max-width:220px; max-height:260px; border-radius:17px; object-fit:cover;';
+      bubble.appendChild(img);
+    } else {
+      const span = document.createElement('span');
+      span.style.cssText = 'font-size:15px; line-height:1.4; color:#fff; word-break:break-word;';
+      span.textContent = content;
+      bubble.appendChild(span);
+    }
 
     const time = document.createElement('div');
-    time.style.cssText = 'font-size:10px; color:rgba(255,255,255,0.55); margin-top:4px; text-align:right;';
+    time.style.cssText = 'font-size:10px; color:rgba(255,255,255,0.55); margin-top:4px; text-align:right;' + (isImage ? ' padding:0 4px 2px;' : '');
     time.textContent = nowTime();
-
-    bubble.appendChild(span);
     bubble.appendChild(time);
+
     row.appendChild(bubble);
     msgList.appendChild(row);
     msgList.scrollTop = msgList.scrollHeight;
+    attachLongPress(bubble, outgoing);
+  }
+
+  let typingRow = null;
+  function showTyping(){
+    if (typingRow) return;
+    typingRow = document.createElement('div');
+    typingRow.className = 'msg-row';
+    typingRow.style.cssText = 'display:flex; align-items:center; gap:5px; align-self:flex-start; padding:10px 14px; border-radius:18px; border-bottom-left-radius:7px; background: rgba(255,255,255,0.08); backdrop-filter: blur(16px); border:1px solid rgba(255,255,255,0.10); width:fit-content;';
+    for (let i = 0; i < 3; i++){
+      const dot = document.createElement('span');
+      dot.style.cssText = 'width:6px; height:6px; border-radius:50%; background:rgba(255,255,255,' + (0.65 - i * 0.18) + '); display:inline-block; animation: typing-bounce 1.1s ease-in-out ' + (i * 0.15) + 's infinite;';
+      typingRow.appendChild(dot);
+    }
+    msgList.appendChild(typingRow);
+    msgList.scrollTop = msgList.scrollHeight;
+  }
+  function hideTyping(){
+    if (typingRow){ typingRow.remove(); typingRow = null; }
   }
 
   function updateSendIcon(){
@@ -250,8 +334,9 @@
     addMessage(text, true);
     textInput.value = '';
     updateSendIcon();
-    // demo auto-reply
-    setTimeout(() => { addMessage('Odebrane ✓', false); }, 900);
+    // demo auto-reply, with a typing indicator first
+    setTimeout(() => { showTyping(); }, 400);
+    setTimeout(() => { hideTyping(); addMessage('Odebrane ✓', false); }, 1800);
   }
 
   sendBtn.addEventListener('click', trySend);
@@ -273,9 +358,20 @@
     fileInput.click();
   });
   fileInput.addEventListener('change', function(){
-    if (fileInput.files && fileInput.files[0]){
-      showToast('Dodano: ' + fileInput.files[0].name);
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    if (file.type && file.type.indexOf('image/') === 0){
+      const reader = new FileReader();
+      reader.onload = function(){
+        addMessage(reader.result, true, true);
+        setTimeout(() => { showTyping(); }, 500);
+        setTimeout(() => { hideTyping(); addMessage('Ładne! 📸', false); }, 2000);
+      };
+      reader.readAsDataURL(file);
+    } else {
+      showToast('Dodano: ' + file.name);
     }
+    fileInput.value = '';
   });
 
   avatarBtn.addEventListener('click', function(){
