@@ -236,7 +236,7 @@
   #controls #attachBtn:disabled{opacity:.35}
   #controls #recordUI{background:none;padding-right:6px}
 
-  #actions,#activityBanner,.toast,#contextBar,#msgList .day,#msgList .chatBubble,.react{
+  #actions,.toast,#contextBar,#msgList .day,#msgList .chatBubble,.react{
     border:0!important;color:#fafafa;
     background:linear-gradient(180deg,#ffffff06,transparent 31%,#ffffff03),rgba(46,46,48,.77)!important;
     box-shadow:inset 0 0 0 .55px #ffffff18,inset 0 1.1px 1px -.6px #ffffff32,inset 0 -1px 1.3px -.5px #ffffff26,0 3px 10px #0003;
@@ -261,7 +261,7 @@
   #contextBar strong,.quoted strong{color:#f6f6f8}
   .quoted{border-color:#ffffff8c}
   #contextBar.editing strong{color:#9fe0c6}
-  #actions,#activityBanner,.toast{background-color:#252527eb!important}
+  #actions,.toast{background-color:#252527eb!important}
   #actions{border-radius:29px;padding:10px}
   #actions .danger{color:#ff8585}
   #activityBanner>div>div:nth-child(2)>span{color:#ffffffae!important}
@@ -331,6 +331,41 @@
   @media(prefers-reduced-transparency:reduce){#phone #actions{background:#252526!important}}
   @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
     #phone #actions{background:#252526!important}
+  }
+  /* Keep the elastic panel geometry under gesture control. */
+  #phone #activityBanner{
+    container:music / inline-size;
+    color:#fff;
+    border:1px solid #ffffff24!important;
+    border-top-color:#ffffff47!important;
+    background:radial-gradient(ellipse 66% 60px at 28% -18px,#ffffff2b,transparent),
+      linear-gradient(155deg,#ffffff10,transparent 42%,#ffffff07 82%,#ffffff12),rgba(31,31,34,.61)!important;
+    -webkit-backdrop-filter:blur(19px) saturate(155%) brightness(1.16)!important;
+    backdrop-filter:blur(19px) saturate(155%) brightness(1.16)!important;
+    box-shadow:inset 0 1px 1px #ffffff18,inset 0 -1px 1px #ffffff17,inset 1px 3px 14px #ffffff08,
+      0 12px 32px #0007,0 2px 6px #0003!important;
+  }
+  #activityBanner>div{width:256px!important;height:54px;padding:0 12px!important;gap:9px!important}
+  #activityCoverWrap{
+    background:linear-gradient(145deg,#ffffff26,#ffffff08)!important;
+    box-shadow:inset 0 1px 1px #fff4,inset 0 0 0 .65px #fff2,0 2px 5px #0003;
+    border-radius:11px!important;
+  }
+  #activityBanner>div>div:nth-child(2)>span{color:#ffffffbc!important;font-size:10px!important;letter-spacing:.07em!important}
+  #activityTextWrap{width:100%!important}
+  #activitySong{display:inline-block;color:white!important}
+  #activityBanner #spotifyBtn{width:26px!important;height:26px!important;box-shadow:inset 0 1px 1px #ffffff70,0 2px 8px #0004}
+  #activityBanner:after{content:'';position:absolute;inset:0;pointer-events:none;opacity:0;
+    background:linear-gradient(110deg,transparent 30%,#ffffff1c 48%,transparent 66%)}
+  @container music (min-width:190px){
+    #activityBanner>div{animation:musicIn .32s var(--out) backwards}
+    #activityBanner:after{animation:musicLight .64s ease-out both}
+  }
+  @keyframes musicIn{from{opacity:0;transform:translateY(-4px) scale(.96)}to{opacity:1;transform:none}}
+  @keyframes musicLight{0%{opacity:0;transform:translateX(-84%)}28%{opacity:1}100%{opacity:0;transform:translateX(84%)}}
+  @media(prefers-reduced-transparency:reduce){#phone #activityBanner{background:#272729!important}}
+  @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+    #phone #activityBanner{background:#272729!important}
   }
 </style>
 </head>
