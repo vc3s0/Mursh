@@ -109,6 +109,54 @@
   .wave input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
   .wave:focus-within{outline:1px solid #fff}
   .toast{width:max-content;max-width:90%;text-align:center;background:#292934}
+  :root{--spring:cubic-bezier(.2,1.43,.34,1);--out:cubic-bezier(.16,1,.3,1)}
+  .chatBubble{transition:transform .39s var(--spring),box-shadow .22s}
+  .chatBubble.ready{outline:none;box-shadow:0 0 0 1px #b7adff99,0 6px 26px #8a7fff33}
+  .chatBubble.dragging:after{content:'↩';position:absolute;top:calc(50% - 15px);left:-39px;right:auto;width:30px;line-height:30px;text-align:center;border-radius:50%;font-size:19px;color:white;background:#ffffff25;opacity:var(--pull);transform:scale(var(--pull));transition:background .16s;pointer-events:none}
+  .chatBubble.dragging.left:after{left:auto;right:-39px}
+  .chatBubble.dragging.ready:after{background:#7563df;animation:catchReply .31s var(--spring)}
+  @keyframes catchReply{from{transform:scale(.75) rotate(-35deg)}to{transform:scale(1)}}
+  @keyframes arrive{from{opacity:0;transform:translate(-12px,12px) scale(.91)}to{opacity:1;transform:none}}
+  @keyframes sendUp{0%{opacity:0;transform:translate(-8px,32px) scale(.78)}68%{opacity:1;transform:translateY(-2px) scale(1.015)}100%{transform:none}}
+  .msg-row{transform-origin:bottom left;animation:arrive .32s var(--out)}
+  .msg-row.mine{transform-origin:bottom right;animation:sendUp .36s cubic-bezier(.18,.75,.35,1)}
+  @keyframes lift{from{opacity:0;transform:translateY(17px) scale(.94)}to{opacity:1;transform:none}}
+  @keyframes unveil{from{max-height:0;opacity:0;transform:translateY(10px) scale(.96);padding-block:0}to{max-height:58px;opacity:1;transform:none;padding-block:6px}}
+  #contextBar:not([hidden]){animation:unveil .27s var(--out)}
+  #contextBar.editing{border-color:#6fe2cb;background:#142b2b}
+  #contextBar.editing strong{color:#8fe7d2}
+  .quoted,.day,#recordUI:not([hidden]),#composerForm:not([hidden]){animation:lift .32s var(--out) backwards}
+  .quoted{animation-delay:.06s}
+  @keyframes sheetIn{from{opacity:0;transform:translateY(68px) scale(.94)}to{opacity:1;transform:none}}
+  @keyframes dim{from{background:transparent;backdrop-filter:blur(0)}to{background:#0007;backdrop-filter:blur(5px)}}
+  #actions[open]{animation:sheetIn .34s var(--spring);transform-origin:bottom}
+  #actions[open]::backdrop{animation:dim .24s ease-out both}
+  #actions[open] button{animation:lift .29s var(--out) backwards;animation-delay:var(--delay,0ms)}
+  #actions[open] section button{animation-timing-function:var(--spring)}
+  #actions button,#cancelRec,#cancelContext,.voice button{transition:transform .22s var(--spring),background .18s}
+  #actions button:active,#cancelContext:active,#cancelRec:active,.voice button:active{transform:scale(.87)}
+  #sendBtn.active{background:linear-gradient(145deg,#8a77f6,#4a65db)!important;box-shadow:0 4px 16px #7167ff47}
+  #sendBtn svg{animation:iconIn .3s var(--spring)}
+  @keyframes iconIn{from{opacity:0;transform:scale(.4) rotate(-36deg)}to{opacity:1;transform:none}}
+  @keyframes recPulse{70%,100%{box-shadow:0 0 0 7px #ff5e7300}0%{box-shadow:0 0 0 0 #ff5e7399}}
+  #recordUI.live i{animation:recPulse 1.2s ease-out infinite}
+  #meter{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:2px;overflow:hidden;height:26px}
+  #meter b{flex:1;max-width:3px;border-radius:4px;background:#ff8297;height:24px;transform:scaleY(.13);transition:transform .085s linear}
+  .wave i{transition:height .25s var(--spring),background .12s,transform .15s}
+  .wave i.played{box-shadow:0 0 5px #bfbaff55}
+  .voice.playing button{background:#fff;color:#3e4395;box-shadow:0 0 13px #ffffff42}
+  .burst{position:absolute;bottom:2px;right:13px;font-size:23px;pointer-events:none;z-index:5}
+  .chatBubble:has(.burst){z-index:4}
+  #msgList{overflow-anchor:none}
+  .chatBubble.pressing{transform:scale(.965);transition:transform .32s ease-out}
+  .chatBubble.dragging{will-change:transform}
+  @media(prefers-reduced-motion:reduce){
+    #phone *,#phone *:after,#actions::backdrop{animation:none!important;transition:none!important}
+  }
+  @supports (transition-behavior: allow-discrete){
+    #actions{transition:display .16s allow-discrete,overlay .16s allow-discrete,opacity .16s ease,transform .16s ease}
+    #actions:not([open]){opacity:0;transform:translateY(25px) scale(.97)}
+  }
 </style>
 </head>
 <body>
@@ -205,7 +253,7 @@
     </button>
     <input id="fileInput" accept="image/*,audio/*" type="file" style="display:none;">
 
-    <div id="recordUI" hidden><button id="cancelRec" aria-label="Anuluj nagranie">×</button><i></i>Nagrywanie<span id="timer"></span></div>
+    <div id="recordUI" hidden><button id="cancelRec" aria-label="Anuluj nagranie">×</button><i></i>Nagrywanie<span id="meter" aria-hidden="true"></span><span id="timer"></span></div>
     <form id="composerForm" style="flex:1; display:flex; margin:0;">
       <label style="flex:1; display:flex;">
         <span style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0);">Napisz wiadomość</span>
@@ -261,8 +309,8 @@
       dot.style.cssText = 'width:6px; height:6px; border-radius:50%; background:rgba(255,255,255,' + (0.65 - i * 0.18) + '); display:inline-block; animation: typing-bounce 1.1s ease-in-out ' + (i * 0.15) + 's infinite;';
       typingRow.appendChild(dot);
     }
-    msgList.appendChild(typingRow);
-    msgList.scrollTop = msgList.scrollHeight;
+    const settle=captureRows();msgList.appendChild(typingRow);
+    msgList.scrollTop = msgList.scrollHeight;settle();
   }
   function hideTyping(){
     if (typingRow){ typingRow.remove(); typingRow = null; }
@@ -313,7 +361,76 @@
     gain.gain.exponentialRampToValueAtTime(.0001,t+.24);
     osc.connect(gain);gain.connect(sound.destination);osc.start(t);osc.stop(t+.25);
   }
+  const reduceMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const spring='cubic-bezier(.2,1.45,.35,1)';
+  function motion(node,frames,ms=300,easing=spring){
+    if(reduceMotion?.matches||!node?.animate)return null;
+    return node.animate(frames,{duration:ms,easing});
+  }
+  function pop(node){
+    motion(node,[{transform:'scale(.64)'},{transform:'scale(1)'}],340);
+  }
+  function sparkle(m,emoji){
+    pop(m.badge);
+    if(reduceMotion?.matches||!m.bubble.animate)return;
+    for(const side of [-1,0,1]){
+      const piece=el('span','burst',side?'✦':emoji);
+      piece.setAttribute('aria-hidden','true');
+      if(side){piece.style.color=emoji==='❤️'?'#ff8ca9':'#ffdf97';piece.style.fontSize='13px'}
+      m.bubble.append(piece);
+      const x=side*20,y=side?-33:-58;
+      const anim=motion(piece,[
+        {opacity:0,transform:'scale(.4)'},
+        {opacity:1,transform:'translate('+x*.6+'px,-19px) scale(1.22)',offset:.28},
+        {opacity:0,transform:'translate('+x+'px,'+y+'px) rotate('+side*36+'deg) scale(.7)'}
+      ],side?430:580,'ease-out');
+      if(anim)anim.onfinish=anim.oncancel=()=>piece.remove();else piece.remove();
+    }
+  }
+  function highlight(m){
+    motion(m.bubble,[{boxShadow:'0 0 0 2px #b7aeff,0 0 28px #8275ff77'},{boxShadow:'0 0 0 0 transparent'}],760,'ease-out');
+  }
+  function captureRows(){
+    if(reduceMotion?.matches||!msgList.animate)return ()=>{};
+    const positions=new Map(Array.from(msgList.children,n=>[n,n.getBoundingClientRect().top]));
+    return ()=>{
+      for(const [n,top] of positions){
+        if(!n.isConnected)continue;
+        const dy=top-n.getBoundingClientRect().top;
+        if(Math.abs(dy)>1)motion(n,[{transform:'translateY('+dy+'px)'},{transform:'none'}],310,'cubic-bezier(.2,.8,.25,1)');
+      }
+    };
+  }
+  function vanish(m){
+    if(!m.row.animate||reduceMotion?.matches)return;
+    const rect=m.row.getBoundingClientRect();
+    const ghost=m.row.cloneNode(true);
+    ghost.inert=true;ghost.setAttribute('aria-hidden','true');
+    ghost.style.cssText='position:fixed;pointer-events:none;z-index:9;animation:none;max-width:none;transform-origin:right center;left:'+rect.left+'px;top:'+rect.top+'px;width:'+rect.width+'px';
+    document.body.append(ghost);
+    const a=motion(ghost,[{opacity:1,transform:'scale(1)'},{opacity:0,transform:'translateX(20px) scale(.58) rotate(4deg)'}],245,'ease-in');
+    if(a)a.onfinish=a.oncancel=()=>ghost.remove();else ghost.remove();
+  }
+  function meter(r){
+    recUI.classList.add('live');
+    if(reduceMotion?.matches||!sound?.createMediaStreamSource)return;
+    try{
+      const analyser=sound.createAnalyser();
+      analyser.fftSize=256;
+      r.source=sound.createMediaStreamSource(r.stream);r.source.connect(analyser);
+      const bars=Array.from({length:16},()=>el('b')),levels=new Uint8Array(128);
+      get('meter').replaceChildren(...bars);
+      const tick=()=>{
+        if(record!==r)return;
+        analyser.getByteFrequencyData(levels);
+        bars.forEach((b,i)=>b.style.transform='scaleY('+(.13+.87*levels[i+1]/255)+')');
+        r.frame=requestAnimationFrame(tick);
+      };
+      tick();
+    }catch{}
+  }
   function context(){
+    ctxBar.classList.toggle('editing',!!edit);
     const m=edit||reply;ctxBar.hidden=!m;
     if(m){
       get('contextTitle').textContent=edit?'Edycja wiadomości':'Odpowiadasz · '+author(m);
@@ -345,16 +462,17 @@
   function removeMessage(m){
     if(!m.mine||m.deleted)return;
     if(edit===m||reply===m)clearContext();
+    const settle=captureRows();vanish(m);
     if(m.url)URL.revokeObjectURL(m.url);
     if(m.audio){if(playing===m.audio)playing=null;m.audio.pause();URL.revokeObjectURL(m.audio.src);m.audio.removeAttribute('src');m.audio.load()}
     m.deleted=true;m.text='';m.blob=null;
     for(const child of messages)if(child.parent===m)child.parent={deleted:true};
     m.row.remove();m.day?.remove();messages.splice(messages.indexOf(m),1);
-    dates();refreshQuotes();
+    dates();refreshQuotes();settle();
   }
   function react(m,emoji){
     if(!m.badge){m.badge=el('span','react');m.bubble.append(m.badge)}
-    m.badge.textContent=emoji;
+    m.badge.textContent=emoji;sparkle(m,emoji);
   }
   function action(host,title,fn,cls=''){
     const btn=el('button',cls,title);btn.type='button';
@@ -372,6 +490,9 @@
       action(menu,'Usuń',()=>removeMessage(m),'danger');
     }
     action(menu,'Anuluj',()=>{});
+    Array.from(reactions.children).forEach((btn,i)=>btn.style.setProperty('--delay',(32+i*21)+'ms'));
+    Array.from(menu.children).slice(1).forEach((btn,i)=>btn.style.setProperty('--delay',(58+i*23)+'ms'));
+    highlight(m);
     menu.showModal();
   }
   menu.addEventListener('click',e=>{if(e.target===menu)menu.close()});
@@ -380,7 +501,7 @@
     let gesture=null,last=-Infinity;
     function reset(){
       if(gesture)clearTimeout(gesture.timer);
-      gesture=null;b.style.transform='';b.style.transition='';b.classList.remove('ready');
+      gesture=null;b.style.transform='';b.style.transition='';b.classList.remove('ready','dragging','left','pressing');
     }
     b.addEventListener('contextmenu',e=>{
       if(e.target.closest('button,input'))return;
@@ -389,6 +510,7 @@
     b.addEventListener('pointerdown',e=>{
       if(e.button!==0||e.isPrimary===false||e.target.closest('button,input,.quoted')||record)return;
       reset();
+      b.classList.add('pressing');
       gesture={x:e.clientX,y:e.clientY,id:e.pointerId};
       gesture.timer=setTimeout(()=>{reset();last=-Infinity;options(m)},450);
       try{b.setPointerCapture(e.pointerId)}catch{}
@@ -400,7 +522,13 @@
       clearTimeout(gesture.timer);
       if(!gesture.swipe&&Math.abs(dy)>Math.abs(dx)){reset();return}
       gesture.swipe=true;b.style.transition='none';
-      b.style.transform='translateX('+Math.max(-64,Math.min(64,dx))+'px)';
+      const pull=Math.abs(dx);
+      const distance=pull<42?pull:42+24*(1-Math.exp(-(pull-42)/35));
+      b.classList.remove('pressing');
+      b.classList.add('dragging');
+      b.classList.toggle('left',dx<0);
+      b.style.setProperty('--pull',Math.min(1,pull/42));
+      b.style.transform='translateX('+Math.sign(dx)*distance+'px)';
       b.classList.toggle('ready',Math.abs(dx)>=42);
     });
     b.addEventListener('pointerup',e=>{
@@ -452,7 +580,10 @@
       try{await audio.play()}catch{showToast('Nie udało się odtworzyć nagrania.')}
     };
     audio.ondurationchange=()=>duration(audio.duration);
-    audio.onplay=audio.onpause=audio.ontimeupdate=audio.onended=paint;paint();
+    audio.onplay=audio.onpause=audio.onended=()=>{
+      box.classList.toggle('playing',!audio.paused&&!audio.ended);pop(btn);paint();
+    };
+    audio.ontimeupdate=paint;paint();
     if(sound&&m.blob.size<12000000)m.blob.arrayBuffer().then(buf=>sound.decodeAudioData(buf)).then(decoded=>{
       if(m.deleted)return;
       const data=decoded.getChannelData(0),step=data.length/bars.length;
@@ -475,7 +606,7 @@
       if(m.parent){
         const q=m.quote=el('div','quoted');
         q.append(el('strong','',author(m.parent)),el('span','',summary(m.parent)));
-        q.onclick=()=>{if(!m.parent.deleted)m.parent.row.scrollIntoView({block:'center',behavior:'smooth'})};
+        q.onclick=()=>{if(!m.parent.deleted){m.parent.row.scrollIntoView({block:'center',behavior:reduceMotion?.matches?'auto':'smooth'});highlight(m.parent)}};
         m.bubble.append(q);
       }
       if(m.kind==='audio')player(m);
@@ -488,20 +619,26 @@
       m.bubble.append(m.stamp);msgList.append(m.row);
     }
     m.bubble.classList.add('chatBubble');messages.push(m);gestures(m);dates();bottom();
-    if(!m.mine&&!m.seed)ping();
+    if(!m.mine&&!m.seed){
+      ping();
+      motion(m.bubble,[{boxShadow:'0 0 18px #a29aff38'},{boxShadow:'0 0 0 transparent'}],520,'ease-out');
+    }
   }
   const seed=msgList.querySelector('.msg-row'),yesterday=new Date();
   yesterday.setDate(yesterday.getDate()-1);yesterday.setHours(17,45,0,0);
   appendMessage({seed:true,row:seed,bubble:seed.lastElementChild.lastElementChild,text:seed.lastElementChild.lastElementChild.innerText,kind:'text',date:yesterday});
   midnight();document.addEventListener('visibilitychange',dates);
   function send(payload){
-    appendMessage({...payload,mine:true,parent:reply});
+    const parent=reply,settle=captureRows();
     textInput.value='';clearContext();
+    appendMessage({...payload,mine:true,parent});
+    settle();pop(sendBtn);
     setTimeout(showTyping,400);
     setTimeout(()=>{hideTyping();appendMessage({kind:'text',text:payload.kind==='image'?'Ładne! 📸':'Odebrane ✓'})},1800);
   }
   function updateSendIcon(){
     const sending=!!(record||edit||textInput.value.trim());
+    sendBtn.classList.toggle('active',sending);
     micIcon.style.display=sending?'none':'block';sendIcon.style.display=sending?'block':'none';
     sendBtn.setAttribute('aria-label',record?'Wyślij nagranie':edit?'Zapisz zmiany':sending?'Wyślij':'Nagraj wiadomość');
     sendBtn.disabled=!!(edit&&!textInput.value.trim())||!!(record&&!record.started);
@@ -514,6 +651,9 @@
   }
   function release(r){
     clearInterval(r.timer);
+    if(r.frame)cancelAnimationFrame(r.frame);
+    r.source?.disconnect();
+    if(record===r){get('meter').replaceChildren();recUI.classList.remove('live')}
     if(r.stream){r.stream.getTracks().forEach(t=>t.stop());r.stream=null}
     if(record===r)recState(null);
   }
@@ -545,7 +685,7 @@
         const blob=new Blob(r.parts,{type:r.parts[0].type||recorder.mimeType});
         send({kind:'audio',blob,duration:r.duration});
       };
-      recorder.start();r.started=Date.now();updateSendIcon();
+      recorder.start();r.started=Date.now();updateSendIcon();meter(r);
       get('timer').textContent='0:00';
       r.timer=setInterval(()=>get('timer').textContent=clock((Date.now()-r.started)/1000),250);
     }catch(e){
@@ -562,9 +702,11 @@
     const text=textInput.value.trim();
     if(edit){
       if(!text)return;
+      const changed=edit,settle=captureRows();
       edit.text=text;edit.content.textContent=text;
       if(!edit.edited){edit.stamp.prepend('edytowano · ');edit.edited=true}
-      clearContext();refreshQuotes();return;
+      clearContext();refreshQuotes();settle();highlight(changed);
+      motion(changed.content,[{opacity:.15},{opacity:1}],280,'ease-out');return;
     }
     if(text)send({kind:'text',text});else startRec();
   }
