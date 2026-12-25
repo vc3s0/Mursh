@@ -274,6 +274,64 @@
   @media(prefers-reduced-transparency:reduce){
     #phone .surface,#controls,#actions,#activityBanner{background:#292929!important}
   }
+  /* Reaction sheet */
+  #actions{
+    --light:35%;--lens:0px;
+    width:min(360px,calc(100vw - 32px));max-height:calc(100dvh - 42px - env(safe-area-inset-bottom,0px));
+    padding:9px 10px 10px;border-radius:32px;isolation:isolate;
+    border:1px solid #ffffff21!important;border-top-color:#ffffff42!important;
+    background:radial-gradient(ellipse 66% 94px at var(--light) -24px,#ffffff25,transparent),
+      linear-gradient(155deg,#ffffff10,transparent 42%,#ffffff07 82%,#ffffff12),rgba(31,31,34,.61)!important;
+    -webkit-backdrop-filter:blur(19px) saturate(155%) brightness(1.16)!important;
+    backdrop-filter:blur(19px) saturate(155%) brightness(1.16)!important;
+    box-shadow:inset 0 1px 1px #ffffff18,inset 0 -1px 1px #ffffff17,inset 1px 3px 14px #ffffff08,
+      0 16px 42px #0007,0 2px 6px #0003;
+    font-family:inherit;transform-origin:50% 100%;overscroll-behavior:contain;
+    transition:opacity .155s ease, transform .19s ease-in;
+  }
+  #actions button{font-family:inherit;letter-spacing:-.24px;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  #actions[open]{animation:glassRise .44s both}
+  @keyframes glassRise{
+    0%{opacity:0;transform:translateY(45px) scale(.8,.59);animation-timing-function:cubic-bezier(.15,.7,.25,1)}
+    52%{opacity:1;transform:translateY(-4px) scale(1.005,1.027);animation-timing-function:ease-in-out}
+    78%{transform:translateY(1px) scale(.999,.992);animation-timing-function:ease-out}
+    100%{opacity:1;transform:none}
+  }
+  #actions[open]::backdrop{animation:mist .23s both}
+  @keyframes mist{from{background:transparent}to{background:#0005}}
+  @supports (transition-behavior:allow-discrete){
+    #actions{transition:display .19s allow-discrete,overlay .19s allow-discrete,opacity .16s ease,transform .19s ease-in}
+    #actions:not([open]){transform:translateY(20px) scale(.93,.8);opacity:0;pointer-events:none}
+  }
+  #actions section{
+    display:grid;grid-template-columns:repeat(6,minmax(0,1fr));position:relative;
+    border-bottom:.7px solid #ffffff24;padding:0 0 8px;margin:0 1px 4px;touch-action:none;
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  }
+  #actions section:before{
+    content:'';position:absolute;top:0;left:0;width:calc(100% / 6);height:48px;pointer-events:none;
+    background:radial-gradient(ellipse at 29% 0%,#ffffff39,transparent 70%),#ffffff0e;
+    box-shadow:inset 0 1px 1px #ffffff63,inset 0 0 0 .7px #ffffff32,inset 0 -2px 3px #ffffff1a,0 5px 13px #0003;
+    border-radius:50px;opacity:0;transform:translateX(var(--lens)) scale(.65);
+    transition:transform .23s var(--spring),opacity .15s;
+  }
+  #actions section.tracking:before{opacity:1;transform:translateX(var(--lens)) translateY(-2px) scale(1.02)}
+  #actions[open] section button{
+    position:relative;min-width:0;height:48px;font-size:23px;background:none;line-height:1;
+    animation:emojiRise .38s var(--spring) var(--delay) backwards;touch-action:none;
+    transition:transform .24s var(--spring),filter .17s;
+  }
+  @keyframes emojiRise{from{opacity:0;transform:translateY(13px) scale(.36) rotate(-12deg)}to{opacity:1;transform:none}}
+  #actions[open] section button.near{transform:scale(1.08) translateY(-1px)}
+  #actions[open] section button.hot{transform:translateY(-5px) scale(1.38);filter:drop-shadow(0 5px 5px #0005);z-index:1}
+  #actions[open]>button{min-height:44px;font-size:16px;animation:lift .32s var(--out) var(--delay) backwards}
+  #actions[open]>button:last-child{color:#d8d8dc;font-weight:400}
+  #actions[open]>button:active{transform:scale(.955);background:#ffffff1a}
+  #actions button:focus-visible{outline:1.5px solid #fffa;outline-offset:-3px}
+  @media(prefers-reduced-transparency:reduce){#phone #actions{background:#252526!important}}
+  @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+    #phone #actions{background:#252526!important}
+  }
 </style>
 </head>
 <body>
@@ -561,15 +619,57 @@
     if(!m.badge){m.badge=el('span','react');m.bubble.append(m.badge)}
     m.badge.textContent=emoji;sparkle(m,emoji);
   }
+  function lensPicker(row){
+    const choices=Array.from(row.children);
+    const labels=['Serce','Śmiech','Kciuk w górę','Zaskoczenie','Smutek','Dziękuję'];
+    choices.forEach((b,i)=>b.setAttribute('aria-label',labels[i]));
+    let active=-1,pointer=null;
+    function set(i){
+      if(i===active)return;
+      active=i;
+      row.classList.toggle('tracking',i>=0);
+      if(i>=0)row.style.setProperty('--lens',i*100+'%');
+      menu.style.setProperty('--light',i<0?'35%':(i+.5)*100/choices.length+'%');
+      choices.forEach((b,n)=>{
+        b.classList.toggle('hot',n===i);
+        b.classList.toggle('near',i>=0&&Math.abs(n-i)===1);
+      });
+    }
+    function hit(e){
+      const r=row.getBoundingClientRect();
+      if(e.clientY<r.top-30||e.clientY>r.bottom+8||e.clientX<r.left-10||e.clientX>r.right+10)return -1;
+      return Math.max(0,Math.min(choices.length-1,Math.floor((e.clientX-r.left)*choices.length/r.width)));
+    }
+    row.addEventListener('pointerdown',e=>{
+      if(e.isPrimary===false||e.button!==0)return;
+      pointer=e.pointerId;
+      try{row.setPointerCapture(pointer)}catch{}
+      set(hit(e));
+    });
+    row.addEventListener('pointermove',e=>{
+      if(e.pointerId===pointer||e.pointerType==='mouse'&&pointer===null)set(hit(e));
+    });
+    row.addEventListener('pointerup',e=>{
+      if(pointer!==e.pointerId)return;
+      const i=hit(e);pointer=null;set(-1);
+      if(i>=0&&menu.open)choices[i].click();
+    });
+    row.addEventListener('pointerleave',()=>{if(pointer===null)set(-1)});
+    for(const kind of ['pointercancel','lostpointercapture'])row.addEventListener(kind,()=>{pointer=null;set(-1)});
+    // Pointer releases are handled above. Keep keyboard and screen-reader clicks.
+    row.addEventListener('click',e=>{if(e.detail>0)e.stopImmediatePropagation()},true);
+  }
   function action(host,title,fn,cls=''){
     const btn=el('button',cls,title);btn.type='button';
-    btn.onclick=()=>{menu.close();fn()};host.append(btn);
+    btn.onclick=()=>{if(menu.open){menu.close();fn()}};host.append(btn);
   }
   function options(m){
     if(m.deleted||record||menu.open)return;
     menu.replaceChildren();
     const reactions=el('section');menu.append(reactions);
     for(const e of ['❤️','😂','👍','😮','😢','🙏'])action(reactions,e,()=>react(m,e));
+    menu.style.setProperty('--light','35%');
+    lensPicker(reactions);
     action(menu,'Odpowiedz',()=>compose(m));
     if(m.mine){
       if(m.kind==='text')action(menu,'Edytuj',()=>compose(m,true));
@@ -580,9 +680,14 @@
     Array.from(reactions.children).forEach((btn,i)=>btn.style.setProperty('--delay',(32+i*21)+'ms'));
     Array.from(menu.children).slice(1).forEach((btn,i)=>btn.style.setProperty('--delay',(58+i*23)+'ms'));
     highlight(m);
+    motion(m.bubble,[{transform:'scale(.966)'},{transform:'scale(1.035)'},{transform:'scale(1)'}],335,'ease-out');
     menu.showModal();
   }
-  menu.addEventListener('click',e=>{if(e.target===menu)menu.close()});
+  menu.addEventListener('click',e=>{
+    if(e.target!==menu)return;
+    const r=menu.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)menu.close();
+  });
   function gestures(m){
     const b=m.bubble;
     let gesture=null,last=-Infinity;
