@@ -164,9 +164,9 @@
 
   #cancelContext,#cancelRec{display:grid;place-items:center}
 
-  .voice button{font-size:0!important;display:grid;place-items:center}
-  .voice button:after{content:"";width:13px;height:16px;background:currentColor;clip-path:polygon(5% 0,100% 50%,5% 100%);margin-left:3px}
-  .voice.playing button:after{margin:0;border-radius:2px;clip-path:none;background:linear-gradient(90deg,currentColor 34%,transparent 34% 66%,currentColor 66%)}
+  .voice button{position:relative;flex:0 0 36px;width:36px;height:36px;appearance:none;-webkit-appearance:none}
+  .voice button:after{content:"";position:absolute;inset:0;margin:auto;pointer-events:none;width:13px;height:16px;background:currentColor;clip-path:polygon(5% 0,100% 50%,5% 100%);transform:translateX(1.5px)}
+  .voice.playing button:after{transform:none;border-radius:2px;clip-path:none;background:linear-gradient(90deg,currentColor 34%,transparent 34% 66%,currentColor 66%)}
   /* Graphite glass. Each capsule is a single optical surface. */
   .phone{--bottom:calc(10px + env(safe-area-inset-bottom,0px));color:#fafafa}
   .topbar{
@@ -856,7 +856,7 @@
     const link=el('a');link.href=m.audio.src;link.download=file.name;link.click();
   }
   function player(m){
-    const box=el('div','voice'),btn=el('button','','▶'),wave=el('div','wave'),time=el('span'),seek=el('input');
+    const box=el('div','voice'),btn=el('button'),wave=el('div','wave'),time=el('span'),seek=el('input');
     const audio=m.audio=new Audio();
     audio.preload='metadata';audio.src=URL.createObjectURL(m.blob);
     seek.type='range';seek.min=0;seek.max=1000;seek.value=0;seek.setAttribute('aria-label','Przewiń nagranie');
@@ -867,7 +867,6 @@
       seek.value=Math.round(ratio*1000);
       bars.forEach((bar,i)=>bar.classList.toggle('played',i<ratio*bars.length));
       time.textContent=clock(pos>0&&!audio.ended?pos:m.duration);
-      btn.textContent=audio.paused?'▶':'Ⅱ';
       btn.setAttribute('aria-label',audio.paused?'Odtwórz':'Wstrzymaj');
     }
     function duration(n){
